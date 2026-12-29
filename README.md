@@ -4,4 +4,4 @@ GCERT Semester 2 lesson-wise competencies (Std 3-8, 20 per subject, 760 total) w
 
 Live: https://shaikhuzair919-lang.github.io/gcert-lo-sem2-patrak-a/
 
-Created by Uzair Sir
+Created by Ujju Sir
