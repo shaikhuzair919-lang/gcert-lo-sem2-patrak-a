@@ -54,7 +54,7 @@ table.sh td{text-align:left}mark{background:#ffe58a}
 <footer><p>ماخذ: GCERT سمسٹر 2۔ کَشمتا کا متن اصل گجراتی میں جوں کا توں ہے۔ نوٹ: اردو، سائنس اور جماعت 6 تا 8 ریاضی کے کوڈ سرکاری فہرست نہ ملنے کی وجہ سے پیٹرن کے مطابق ہیں؛ باقی کوڈ GCERT فائل کے مطابق ہیں۔</p><p class="crd" dir="ltr">Created by Ujju Sir</p></footer>
 <script>
 const URL_="https://docs.google.com/spreadsheets/d/1W0gnaxHKtPK7rdIXBDYuNCO7Vr2G8DQTaIaYyIC8qWU/gviz/tq?tqx=out:csv";
-const $=i=>document.getElementById(i),esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const en=s=>String(s).replace(/[૦-૯]/g,d=>"0123456789"["૦૧૨૩૪૫૬૭૮૯".indexOf(d)]).replace(/[۰-۹]/g,d=>"0123456789"["۰۱۲۳۴۵۶۷۸۹".indexOf(d)]);
 let DB=null,cs="3",cj="urdu",cl="",q="",stu=[];const sel={};
 function csv(t){const r=[];let row=[],f="",i=0,inQ=false;while(i<t.length){const c=t[i];
@@ -132,7 +132,7 @@ function excel(d){const n=d.comps.length,tot=n*2,g=groups(d.comps),tc=3+n+4;
  const C=(v,st="",m={})=>`<Cell${st?` ss:StyleID="${st}"`:""}${m.a?` ss:MergeAcross="${m.a}"`:""}${m.d?` ss:MergeDown="${m.d}"`:""}${m.i?` ss:Index="${m.i}"`:""}><Data ss:Type="String">${esc(v)}</Data></Cell>`;
  const R=(c,h)=>`<Row${h?` ss:Height="${h}"`:""}>${c.join("")}</Row>`;
  let rows=[R([C("પરિશિષ્ટ - A","t",{a:tc-1})],24),R([C("રચનાત્મક મૂલ્યાંકન","s",{a:tc-1})],22),
- R([C(`ધોરણ :- ${d.std}`,"f",{a:4}),C(`વિષય :- ${DB.gu[d.subj]}`,"f",{a:6,i:6}),C("સત્ર :- દ્વિતીય","f",{a:4,i:14}),C(`વર્ષ :- ${d.year}`,"f",{a:Math.max(0,tc-20),i:20})],22),
+ R([C(`ધોરણ :- ${d.std}    વિષય :- ${DB.gu[d.subj]}    સત્ર :- દ્વિતીય    વર્ષ :- ${d.year}`,"f",{a:tc-1})],22),
  R([C(`શાળા :- ${d.school||"________________"}  શિક્ષક :- ${d.teacher||"________________"}  ✓ = સિદ્ધ  ? = અંશતઃ  ✗ = હજુ નહીં  ગુણ = ${tot} x (✓ની સંખ્યા) / ${n}`,"",{a:tc-1})],20),
  R([C("ક્રમ","h",{d:3}),C("વિદ્યાર્થીનું નામ","h",{d:3}),C("પ્રયાસ","h",{d:3}),C(`અભ્યાસક્રમ પ્રમાણે હેતુઓ (મહત્તમ :- ${n})`,"h",{a:n-1}),C("નિશાનીઓની સંખ્યા","h",{a:2}),C(`${tot} માંથી ગુણ`,"h",{d:3})],30),
  R([...g.map((x,i)=>C(en(x.lesson),"l",{...(i==0?{i:4}:{}),...(x.n>1?{a:x.n-1}:{})})),C("✓ · ? · ✗","h",{a:2,d:1,i:4+n})],42),
@@ -177,15 +177,33 @@ $("stuList").onclick=e=>{const i=e.target.dataset.del;if(i!=null){stu.splice(+i,
 $("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;
  try{const l=parseNames(await f.text());if(!l.length)throw 0;addStu(l);$("msg").textContent=""}
  catch(_){$("msg").textContent="فائل نہیں پڑھی جا سکی۔ CSV چنیں یا Excel سے نام کاپی کر کے پیسٹ کریں۔"}e.target.value=""};
-$("prev").onclick=()=>{const d=pdata(),e=valid(d);$("msg").textContent=e;if(e)return;
+function collectNames(){const l=parseNames($("names").value);if(l.length){addStu(l);$("names").value=""}}
+function ready(){if(!DB){const m="ڈیٹا ابھی لوڈ ہو رہا ہے، تھوڑا انتظار کر کے دوبارہ کوشش کریں۔";$("msg").textContent=m;alert(m);return null}
+ collectNames();const d=pdata(),e=valid(d);
+ if(e){$("msg").textContent=e;$("msg").scrollIntoView({behavior:"smooth",block:"center"});alert(e);return null}
+ $("msg").textContent="";return d}
+function downloadBlob(blob,name){
+ try{const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=name;a.rel="noopener";a.style.display="none";
+  document.body.appendChild(a);a.click();
+  setTimeout(()=>{a.remove();URL.revokeObjectURL(url)},60000);return true}
+ catch(_){try{const r=new FileReader();r.onload=()=>{const a=document.createElement("a");
+   a.href=r.result;a.download=name;document.body.appendChild(a);a.click();a.remove()};
+  r.readAsDataURL(blob);return true}catch(__){return false}}}
+$("prev").onclick=()=>{const d=ready();if(!d)return;
  $("pp").innerHTML=patrak(d);$("pp").style.display="block";$("pp").scrollIntoView({behavior:"smooth"})};
-$("prn").onclick=()=>{const d=pdata(),e=valid(d);$("msg").textContent=e;if(e)return;
- $("pp").innerHTML=patrak(d);document.body.classList.add("pr");
- setTimeout(()=>{window.print();document.body.classList.remove("pr")},60)};
-$("xls").onclick=()=>{const d=pdata(),e=valid(d);$("msg").textContent=e;if(e)return;
- const a=document.createElement("a");a.href=URL.createObjectURL(excel(d));
- a.download=`Patrak-A-Std${d.std}-${d.subj}-Sem2.xls`;document.body.appendChild(a);a.click();a.remove();
- setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+$("prn").onclick=()=>{const d=ready();if(!d)return;
+ $("pp").innerHTML=patrak(d);$("pp").style.display="block";
+ document.body.classList.add("pr");
+ const done=()=>document.body.classList.remove("pr");
+ window.addEventListener("afterprint",done,{once:true});
+ setTimeout(()=>{try{window.print()}catch(_){alert("پرنٹ نہیں کھل سکا۔ پہلے پیش منظر دیکھ کر براؤزر کے مینو سے پرنٹ کریں۔")}},350);
+ setTimeout(done,60000)};
+$("xls").onclick=()=>{const d=ready();if(!d)return;
+ try{if(downloadBlob(excel(d),`Patrak-A-Std${d.std}-${d.subj}-Sem2.xls`))
+  $("msg").textContent="Excel فائل ڈاؤن لوڈ ہو رہی ہے۔ نہ آئے تو براؤزر کے ڈاؤن لوڈ میں دیکھیں۔";
+  else throw 0}
+ catch(_){const m="Excel فائل نہیں بن سکی۔ نام چیک کر کے دوبارہ کوشش کریں۔";$("msg").textContent=m;alert(m)}};
 renderStu();
 fetch(URL_).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{build(csv(t));render()})
  .catch(()=>{$("meta").textContent="ڈیٹا لوڈ نہیں ہو سکا۔ انٹرنیٹ چیک کر کے صفحہ دوبارہ کھولیں۔"});
