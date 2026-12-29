@@ -128,38 +128,155 @@ function patrak(d){const n=d.comps.length,tot=n*2,g=groups(d.comps);
  <table class="sh"><thead><tr><th>નં.</th><th>કોડ</th><th>પાઠ</th><th>ક્ષમતા</th></tr></thead><tbody>
  ${d.comps.map((c,i)=>`<tr><td>${i+1}</td><td>${esc(c.code)}</td><td>${esc(en(c.lesson))}</td><td>${esc(c.text)}</td></tr>`).join("")}</tbody></table><div class="pcr">Created by Ujju Sir</div></div>`;
  return h}
+/* ---- Real .xlsx writer (ZIP store + OOXML, no external library) ---- */
+function xlCol(c){let s="";c++;while(c>0){c--;s=String.fromCharCode(65+c%26)+s;c=Math.floor(c/26)}return s}
+function xlSheet(){const g={},mg=[],ht={};let maxR=0;
+ const api={
+  set(r,c,v,s){(g[r]=g[r]||{})[c]=[v==null?"":String(v),s||0];if(r>maxR)maxR=r},
+  fill(r1,c1,r2,c2,s){for(let r=r1;r<=r2;r++)for(let c=c1;c<=c2;c++){g[r]=g[r]||{};if(!(c in g[r]))g[r][c]=["",s||0];if(r>maxR)maxR=r}},
+  merge(r1,c1,r2,c2){if(r1!==r2||c1!==c2)mg.push(xlCol(c1)+(r1+1)+":"+xlCol(c2)+(r2+1))},
+  h(r,v){ht[r]=v;if(r>maxR)maxR=r},
+  build(name,cols,extra){const rows=[];
+   for(let r=0;r<=maxR;r++){const cells=Object.keys(g[r]||{}).map(Number).sort((a,b)=>a-b)
+     .map(c=>[c,g[r][c][0],g[r][c][1]]);
+    rows.push({h:ht[r]||0,cells})}
+   return Object.assign({name,cols,rows,merges:mg},extra||{})}};
+ return api}
+function xlsxBlob(sheets){
+ const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="6">
+<font><sz val="11"/><name val="Calibri"/></font>
+<font><b/><sz val="15"/><color rgb="FF0F766E"/><name val="Calibri"/></font>
+<font><b/><sz val="13"/><name val="Calibri"/></font>
+<font><b/><sz val="11"/><name val="Calibri"/></font>
+<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+<font><b/><sz val="9"/><color rgb="FF0F766E"/><name val="Calibri"/></font>
+</fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FF0F766E"/><bgColor rgb="FF0F766E"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFEEF4F0"/><bgColor rgb="FFEEF4F0"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>
+<border><left style="thin"><color rgb="FF9DB4AB"/></left><right style="thin"><color rgb="FF9DB4AB"/></right><top style="thin"><color rgb="FF9DB4AB"/></top><bottom style="thin"><color rgb="FF9DB4AB"/></bottom><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="10">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="4" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="5" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="bottom" wrapText="1" textRotation="90"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+ const sheetXml=sh=>{
+  let maxC=0;sh.rows.forEach(r=>r.cells.forEach(c=>{if(c[0]>maxC)maxC=c[0]}));
+  const dim="A1:"+xlCol(maxC)+Math.max(1,sh.rows.length);
+  const cols=sh.cols.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("");
+  const rows=sh.rows.map((r,ri)=>{
+   const cells=r.cells.map(c=>{const ref=xlCol(c[0])+(ri+1);
+    return c[1]===""?`<c r="${ref}" s="${c[2]}"/>`
+     :`<c r="${ref}" s="${c[2]}" t="inlineStr"><is><t xml:space="preserve">${esc(c[1])}</t></is></c>`}).join("");
+   return `<row r="${ri+1}"${r.h?` ht="${r.h}" customHeight="1"`:""}>${cells}</row>`}).join("");
+  const merges=sh.merges.length?`<mergeCells count="${sh.merges.length}">${sh.merges.map(m=>`<mergeCell ref="${m}"/>`).join("")}</mergeCells>`:"";
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="${dim}"/>
+<sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/>
+<cols>${cols}</cols><sheetData>${rows}</sheetData>${merges}
+<pageMargins left="0.25" right="0.25" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>
+<pageSetup paperSize="9" orientation="${sh.landscape?"landscape":"portrait"}" fitToWidth="1" fitToHeight="0"/>
+</worksheet>`};
+ const wbSheets=sheets.map((s,i)=>`<sheet name="${esc(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("");
+ const titles=sheets.map((s,i)=>s.printTitles
+  ?`<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${s.name.replace(/'/g,"''")}'!${s.printTitles}</definedName>`:"").join("");
+ const workbook=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheets>${wbSheets}</sheets>${titles?`<definedNames>${titles}</definedNames>`:""}</workbook>`;
+ const wbRels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s,i)=>
+ `<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join("")}
+<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+ const contentTypes=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}
+<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`;
+ const rootRels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
+ const files=[["[Content_Types].xml",contentTypes],["_rels/.rels",rootRels],
+  ["xl/workbook.xml",workbook],["xl/_rels/workbook.xml.rels",wbRels],["xl/styles.xml",styles],
+  ...sheets.map((s,i)=>[`xl/worksheets/sheet${i+1}.xml`,sheetXml(s)])];
+ /* ZIP (store method) */
+ const enc=new TextEncoder(),crcT=[];
+ for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;crcT[i]=c>>>0}
+ const crc32=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=crcT[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0};
+ const u16=v=>[v&255,(v>>>8)&255],u32=v=>[v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255];
+ const dosDate=((2026-1980)<<9)|(1<<5)|1;
+ let offset=0;const parts=[],central=[];
+ files.forEach(([name,text])=>{
+  const nb=enc.encode(name),data=enc.encode(text),crc=crc32(data);
+  const local=new Uint8Array([].concat(u32(0x04034b50),u16(20),u16(0x0800),u16(0),u16(0),u16(dosDate),
+   u32(crc),u32(data.length),u32(data.length),u16(nb.length),u16(0)));
+  parts.push(local,nb,data);
+  central.push(new Uint8Array([].concat(u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),u16(0),u16(dosDate),
+   u32(crc),u32(data.length),u32(data.length),u16(nb.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(offset))),nb);
+  offset+=local.length+nb.length+data.length});
+ const cdSize=central.reduce((a,p)=>a+p.length,0);
+ const end=new Uint8Array([].concat(u32(0x06054b50),u16(0),u16(0),u16(files.length),u16(files.length),
+  u32(cdSize),u32(offset),u16(0)));
+ return new Blob([...parts,...central,end],
+  {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})}
 function excel(d){const n=d.comps.length,tot=n*2,g=groups(d.comps),tc=3+n+4;
- const C=(v,st="",m={})=>`<Cell${st?` ss:StyleID="${st}"`:""}${m.a?` ss:MergeAcross="${m.a}"`:""}${m.d?` ss:MergeDown="${m.d}"`:""}${m.i?` ss:Index="${m.i}"`:""}><Data ss:Type="String">${esc(v)}</Data></Cell>`;
- const R=(c,h)=>`<Row${h?` ss:Height="${h}"`:""}>${c.join("")}</Row>`;
- let rows=[R([C("પરિશિષ્ટ - A","t",{a:tc-1})],24),R([C("રચનાત્મક મૂલ્યાંકન","s",{a:tc-1})],22),
- R([C(`ધોરણ :- ${d.std}    વિષય :- ${DB.gu[d.subj]}    સત્ર :- દ્વિતીય    વર્ષ :- ${d.year}`,"f",{a:tc-1})],22),
- R([C(`શાળા :- ${d.school||"________________"}  શિક્ષક :- ${d.teacher||"________________"}  ✓ = સિદ્ધ  ? = અંશતઃ  ✗ = હજુ નહીં  ગુણ = ${tot} x (✓ની સંખ્યા) / ${n}`,"",{a:tc-1})],20),
- R([C("ક્રમ","h",{d:3}),C("વિદ્યાર્થીનું નામ","h",{d:3}),C("પ્રયાસ","h",{d:3}),C(`અભ્યાસક્રમ પ્રમાણે હેતુઓ (મહત્તમ :- ${n})`,"h",{a:n-1}),C("નિશાનીઓની સંખ્યા","h",{a:2}),C(`${tot} માંથી ગુણ`,"h",{d:3})],30),
- R([...g.map((x,i)=>C(en(x.lesson),"l",{...(i==0?{i:4}:{}),...(x.n>1?{a:x.n-1}:{})})),C("✓ · ? · ✗","h",{a:2,d:1,i:4+n})],42),
- R(d.comps.map((c,i)=>C(`${c.code} — ${c.text}`,"v",i==0?{i:4}:{})),170),
- R([...d.comps.map((c,i)=>C(String(i+1),"h",i==0?{i:4}:{})),C("✓","h"),C("?","h"),C("✗","h")],20)];
- stu.forEach((s,idx)=>{for(let a=1;a<=3;a++){const bl=d.comps.map(()=>C("","b"));
-  rows.push(a==1?R([C(String(s.roll||idx+1),"c",{d:2}),C(s.name,"w",{d:2}),C(`પ્રયાસ-${a}`,"c"),...bl,C("","b",{d:2}),C("","b",{d:2}),C("","b",{d:2}),C("","b",{d:2})],23)
-  :R([C(`પ્રયાસ-${a}`,"c",{i:3}),...bl],23))}});
- rows.push(R([]),R([C("શિક્ષકની સહી: ____________   CRC / આચાર્યની સહી: ____________   તારીખ: ____________","",{a:tc-1})]),R([C("Created by Ujju Sir","s",{a:tc-1})]));
- const B=`<Borders>${["Left","Right","Top","Bottom"].map(p=>`<Border ss:Position="${p}" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#9DB4AB"/>`).join("")}</Borders>`;
- const sh1=`<Worksheet ss:Name="પત્રક-A"><Table><Column ss:Width="38"/><Column ss:Width="160"/><Column ss:Width="66"/>${`<Column ss:Width="32"/>`.repeat(n)}<Column ss:Width="38"/><Column ss:Width="38"/><Column ss:Width="38"/><Column ss:Width="70"/>${rows.join("")}</Table></Worksheet>`;
- const sh2=`<Worksheet ss:Name="ક્ષમતા"><Table><Column ss:Width="38"/><Column ss:Width="90"/><Column ss:Width="240"/><Column ss:Width="560"/>
- ${R([C(`${DB.gu[d.subj]} — ${n} ક્ષમતા યાદી`,"t")])}${R([C("નં.","h"),C("કોડ","h"),C("પાઠ","h"),C("ક્ષમતા","h")],22)}
- ${d.comps.map((c,i)=>R([C(String(i+1),"c"),C(c.code,"c"),C(en(c.lesson),"w"),C(c.text,"w")],Math.max(1,Math.ceil(c.text.length/52))*17+6)).join("")}${R([C("Created by Ujju Sir","s",{a:3})])}</Table></Worksheet>`;
- const xml=`<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?>
-<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles>
-<Style ss:ID="Default"><Font ss:FontName="Noto Sans Gujarati" ss:Size="11"/><Alignment ss:Vertical="Center"/></Style>
-<Style ss:ID="w"><Alignment ss:Vertical="Center" ss:WrapText="1"/>${B}</Style>
-<Style ss:ID="b"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/>${B}</Style>
-<Style ss:ID="l"><Font ss:Size="9" ss:Bold="1" ss:Color="#0F766E"/><Interior ss:Color="#EEF4F0" ss:Pattern="Solid"/><Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/>${B}</Style>
-<Style ss:ID="v"><Font ss:Size="10"/><Alignment ss:Vertical="Bottom" ss:Horizontal="Center" ss:WrapText="1" ss:Rotate="90"/>${B}</Style>
-<Style ss:ID="t"><Font ss:Bold="1" ss:Size="15" ss:Color="#0F766E"/><Alignment ss:Horizontal="Center" ss:Vertical="Center"/></Style>
-<Style ss:ID="s"><Font ss:Bold="1" ss:Size="13"/><Alignment ss:Horizontal="Center" ss:Vertical="Center"/></Style>
-<Style ss:ID="f"><Font ss:Bold="1" ss:Size="11"/><Alignment ss:Vertical="Center"/></Style>
-<Style ss:ID="h"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#0F766E" ss:Pattern="Solid"/><Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/>${B}</Style>
-<Style ss:ID="c"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/>${B}</Style></Styles>${sh1}${sh2}</Workbook>`;
- return new Blob(["\uFEFF"+xml],{type:"application/vnd.ms-excel;charset=utf-8"})}
+ const sh=xlSheet();
+ sh.h(0,24);sh.h(1,22);sh.h(2,22);sh.h(3,20);
+ sh.set(0,0,"પરિશિષ્ટ - A",1);sh.merge(0,0,0,tc-1);
+ sh.set(1,0,"રચનાત્મક મૂલ્યાંકન",2);sh.merge(1,0,1,tc-1);
+ sh.set(2,0,`ધોરણ :- ${d.std}    વિષય :- ${DB.gu[d.subj]}    સત્ર :- દ્વિતીય    વર્ષ :- ${d.year}`,3);sh.merge(2,0,2,tc-1);
+ sh.set(3,0,`શાળા :- ${d.school||"________________"}  શિક્ષક :- ${d.teacher||"________________"}  ✓ = સિદ્ધ  ? = અંશતઃ  ✗ = હજુ નહીં  ગુણ = ${tot} x (✓ની સંખ્યા) / ${n}`,9);sh.merge(3,0,3,tc-1);
+ sh.fill(4,0,7,tc-1,5);sh.h(4,30);sh.h(5,42);sh.h(6,170);sh.h(7,20);
+ sh.set(4,0,"ક્રમ",5);sh.merge(4,0,7,0);
+ sh.set(4,1,"વિદ્યાર્થીનું નામ",5);sh.merge(4,1,7,1);
+ sh.set(4,2,"પ્રયાસ",5);sh.merge(4,2,7,2);
+ sh.set(4,3,`અભ્યાસક્રમ પ્રમાણે હેતુઓ (મહત્તમ :- ${n})`,5);sh.merge(4,3,4,3+n-1);
+ sh.set(4,3+n,"નિશાનીઓની સંખ્યા",5);sh.merge(4,3+n,4,5+n);
+ sh.set(4,6+n,`${tot} માંથી ગુણ`,5);sh.merge(4,6+n,7,6+n);
+ let col=3;g.forEach(x=>{sh.set(5,col,en(x.lesson),7);sh.merge(5,col,5,col+x.n-1);
+  for(let k=0;k<x.n;k++)sh.set(5,col+k,k?"":en(x.lesson),7);col+=x.n});
+ sh.set(5,3+n,"✓ · ? · ✗",5);sh.merge(5,3+n,6,5+n);
+ d.comps.forEach((c,i)=>{sh.set(6,3+i,`${c.code} — ${c.text}`,8);sh.set(7,3+i,String(i+1),5)});
+ sh.set(7,3+n,"✓",5);sh.set(7,4+n,"?",5);sh.set(7,5+n,"✗",5);
+ let r=8;
+ stu.forEach((s,idx)=>{for(let a=1;a<=3;a++){
+   sh.h(r,23);sh.fill(r,0,r,tc-1,6);
+   if(a==1){sh.set(r,0,String(s.roll||idx+1),6);sh.merge(r,0,r+2,0);
+    sh.set(r,1,s.name,4);sh.merge(r,1,r+2,1);
+    for(let k=0;k<4;k++)sh.merge(r,3+n+k,r+2,3+n+k)}
+   else{sh.set(r,1,"",4)}
+   sh.set(r,2,`પ્રયાસ-${a}`,6);r++}});
+ sh.h(r,8);r++;
+ sh.set(r,0,"શિક્ષકની સહી: ____________   CRC / આચાર્યની સહી: ____________   તારીખ: ____________",9);
+ sh.merge(r,0,r,tc-1);r++;
+ sh.set(r,0,"Created by Ujju Sir",2);sh.merge(r,0,r,tc-1);
+ const s1=sh.build("પત્રક-A",[5.5,23,9.5,...Array(n).fill(4.6),5.5,5.5,5.5,10],
+  {landscape:true,printTitles:"$1:$8"});
+ const sh2=xlSheet();
+ sh2.set(0,0,`${DB.gu[d.subj]} — ${n} ક્ષમતા યાદી`,1);sh2.merge(0,0,0,3);sh2.h(0,24);
+ ["નં.","કોડ","પાઠ","ક્ષમતા"].forEach((v,i)=>sh2.set(1,i,v,5));sh2.h(1,22);
+ d.comps.forEach((c,i)=>{const rr=2+i;
+  sh2.set(rr,0,String(i+1),6);sh2.set(rr,1,c.code,6);
+  sh2.set(rr,2,en(c.lesson),4);sh2.set(rr,3,c.text,4);
+  sh2.h(rr,Math.max(1,Math.ceil(c.text.length/52))*17+6)});
+ const cr=2+n;sh2.set(cr,0,"Created by Ujju Sir",2);sh2.merge(cr,0,cr,3);
+ const s2=sh2.build("ક્ષમતા",[6,13,34,80],{printTitles:"$1:$2"});
+ return xlsxBlob([s1,s2])}
 $("q").oninput=e=>{q=e.target.value.trim();render()};
 $("clr").onclick=()=>{q="";$("q").value="";cl="";render()};
 $("tabs").onclick=e=>{const s=e.target.dataset.std;if(s){cs=s;cj=DB.sub[cs][0];cl="";render()}};
@@ -200,7 +317,7 @@ $("prn").onclick=()=>{const d=ready();if(!d)return;
  setTimeout(()=>{try{window.print()}catch(_){alert("پرنٹ نہیں کھل سکا۔ پہلے پیش منظر دیکھ کر براؤزر کے مینو سے پرنٹ کریں۔")}},350);
  setTimeout(done,60000)};
 $("xls").onclick=()=>{const d=ready();if(!d)return;
- try{if(downloadBlob(excel(d),`Patrak-A-Std${d.std}-${d.subj}-Sem2.xls`))
+ try{if(downloadBlob(excel(d),`Patrak-A-Std${d.std}-${d.subj}-Sem2.xlsx`))
   $("msg").textContent="Excel فائل ڈاؤن لوڈ ہو رہی ہے۔ نہ آئے تو براؤزر کے ڈاؤن لوڈ میں دیکھیں۔";
   else throw 0}
  catch(_){const m="Excel فائل نہیں بن سکی۔ نام چیک کر کے دوبارہ کوشش کریں۔";$("msg").textContent=m;alert(m)}};
