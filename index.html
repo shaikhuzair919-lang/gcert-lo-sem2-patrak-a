@@ -25,7 +25,7 @@ label.f{display:block;margin-top:10px;font-size:15px}.panel input[type=text]{wid
 table.pt,table.sh{border-collapse:collapse;width:100%}table.pt th,table.pt td,table.sh th,table.sh td{border:1px solid #888;padding:2px;font-size:11px;text-align:center}
 table.pt th{background:#e9f4ef}.vt{writing-mode:vertical-rl;transform:rotate(180deg);height:150px;text-align:left!important}.nm{text-align:left!important;min-width:110px}
 table.sh td{text-align:left}mark{background:#ffe58a}
-@media print{body.pr header,body.pr .w,body.pr footer{display:none}body.pr #pp{display:block}@page{size:A4 landscape;margin:8mm}}
+.pg{border:1.5px dashed #8aa79d;border-radius:10px;padding:10px;margin:0 0 16px}.pgno{text-align:right;font-size:12px;color:#555;font-weight:700}table.pt thead{display:table-header-group}table.pt tr{break-inside:avoid}@media print{body.pr header,body.pr .w,body.pr footer{display:none}body.pr #pp{display:block}@page{size:A4 landscape;margin:8mm}.pg{border:none;border-radius:0;padding:0;margin:0;break-after:page;page-break-after:always}.pg:last-of-type{break-after:auto;page-break-after:auto}.listpg{break-before:page;page-break-before:always}}
 .wm{position:fixed;inset:-60% -20%;z-index:60;pointer-events:none;display:flex;flex-wrap:wrap;align-content:space-around;transform:rotate(-24deg);font:700 26px sans-serif;color:#0b5d4e;opacity:.055}.wm i{font-style:normal;margin:38px 26px;white-space:nowrap}.crd{font:700 14px sans-serif;letter-spacing:.4px;opacity:.95}.pcr{text-align:center;font:700 11px sans-serif;color:#555;margin-top:6px}@media print{.wm{display:none}}</style></head><body><div class="wm" aria-hidden="true"><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i><i>Created by Uzair Sir</i></div>
 <header><h1>GCERT سبق وار کَشمتا</h1><p>سمسٹر 2 • جماعت 3 تا 8 • ہر مضمون کی 20 کَشمتا • کل 760 • پترک A بھی یہیں سے بنائیں</p><p class="crd" dir="ltr">Created by Uzair Sir</p></header>
 <div class="w">
@@ -39,6 +39,8 @@ table.sh td{text-align:left}mark{background:#ffe58a}
 <div class="g2"><div><label class="f">اسکول کا نام</label><input type="text" id="school"></div>
 <div><label class="f">استاد کا نام</label><input type="text" id="teacher"></div></div>
 <label class="f">سال</label><input type="text" id="year" value="2026-27" style="max-width:200px">
+<label class="f">پرنٹ میں ایک صفحے پر کتنے بچے؟ (ہر صفحے پر اوپر پترک A کا ہیڈر اور LO کی قطار دوبارہ آئے گی)</label>
+<select id="perPage" style="max-width:220px"><option value="5">5 بچے فی صفحہ</option><option value="10" selected>10 بچے فی صفحہ</option><option value="15">15 بچے فی صفحہ</option><option value="20">20 بچے فی صفحہ</option><option value="0">سارے بچے ایک ساتھ</option></select>
 <label class="f">بچوں کے نام — ہر سطر میں ایک نام (نمبر ہو تو پہلے نمبر، پھر نام)</label>
 <textarea id="names" placeholder="1, Ahmed Shaikh&#10;2, Fatima Ansari"></textarea>
 <div class="rb"><button class="b p" id="add">نام شامل کریں</button>
@@ -99,26 +101,32 @@ function parseNames(t){const out=[];for(let line of String(t).split(/\r?\n/)){li
 function renderStu(){$("stc").textContent=stu.length?`شامل بچے: ${stu.length}`:"ابھی کوئی نام شامل نہیں۔";
  $("stuList").innerHTML=stu.map((s,i)=>`<li><span>${esc(s.roll||i+1)}. ${esc(s.name)}</span><button class="b" data-del="${i}">✕</button></li>`).join("")}
 function addStu(list){let a=0;list.forEach(s=>{if(!stu.some(x=>x.name.toLowerCase()==s.name.toLowerCase())){stu.push(s);a++}});renderStu();return a}
-function pdata(){return{std:cs,subj:cj,comps:comps(cs,cj),school:$("school").value.trim(),teacher:$("teacher").value.trim(),year:$("year").value.trim()||"2026-27"}}
+function pdata(){return{std:cs,subj:cj,comps:comps(cs,cj),school:$("school").value.trim(),teacher:$("teacher").value.trim(),year:$("year").value.trim()||"2026-27",per:parseInt($("perPage").value,10)||0}}
 function valid(d){if(!d.comps.length)return"پہلے کم از کم ایک کَشمتا چنیں۔";if(!stu.length)return"پہلے بچوں کے نام شامل کریں۔";return""}
 function groups(c){const g=[];c.forEach(e=>{const l=g[g.length-1];if(l&&l.lesson==e.lesson)l.n++;else g.push({lesson:e.lesson,n:1})});return g}
 function patrak(d){const n=d.comps.length,tot=n*2,g=groups(d.comps);
- let h=`<div class="t">પરિશિષ્ટ - A</div><div class="s">રચનાત્મક મૂલ્યાંકન</div>
+ const per=d.per>0?d.per:stu.length,pages=[];
+ for(let i=0;i<stu.length;i+=per)pages.push(stu.slice(i,i+per));
+ const head=pg=>`<div class="pgno">પાનું ${pg} / ${pages.length}</div><div class="t">પરિશિષ્ટ - A</div><div class="s">રચનાત્મક મૂલ્યાંકન</div>
  <div class="hd"><span>ધોરણ :- ${d.std}</span><span>વિષય :- ${DB.gu[d.subj]}</span><span>સત્ર :- દ્વિતીય</span><span>વર્ષ :- ${esc(d.year)}</span></div>
- <div class="hd"><span>શાળા :- ${esc(d.school)||"________________"}</span><span>શિક્ષક :- ${esc(d.teacher)||"________________"}</span><span>✓ = સિદ્ધ &nbsp; ? = અંશતઃ &nbsp; ✗ = હજુ નહીં &nbsp; ગુણ = ${tot} x (✓ની સંખ્યા) / ${n}</span></div>
- <table class="pt"><thead><tr><th rowspan="4">ક્રમ</th><th rowspan="4">વિદ્યાર્થીનું નામ</th><th rowspan="4">પ્રયાસ</th>
+ <div class="hd"><span>શાળા :- ${esc(d.school)||"________________"}</span><span>શિક્ષક :- ${esc(d.teacher)||"________________"}</span><span>✓ = સિદ્ધ &nbsp; ? = અંશતઃ &nbsp; ✗ = હજુ નહીં &nbsp; ગુણ = ${tot} x (✓ની સંખ્યા) / ${n}</span></div>`;
+ const thead=`<thead><tr><th rowspan="4">ક્રમ</th><th rowspan="4">વિદ્યાર્થીનું નામ</th><th rowspan="4">પ્રયાસ</th>
  <th colspan="${n}">અભ્યાસક્રમ પ્રમાણે પ્રતિનિધિરૂપ હેતુઓ (મહત્તમ :- ${n})</th><th colspan="3">નિશાનીઓની સંખ્યા</th><th rowspan="4">${tot} માંથી ગુણ</th></tr>
  <tr>${g.map(x=>`<th colspan="${x.n}">${esc(en(x.lesson))}</th>`).join("")}<th colspan="3">✓ · ? · ✗</th></tr>
  <tr>${d.comps.map(c=>`<th class="vt">${esc(c.code)} — ${esc(c.text)}</th>`).join("")}<th colspan="3"></th></tr>
- <tr>${d.comps.map((c,i)=>`<th>${i+1}</th>`).join("")}<th>✓</th><th>?</th><th>✗</th></tr></thead><tbody>`;
- stu.forEach((s,idx)=>{for(let a=1;a<=3;a++){h+="<tr>";
-  if(a==1)h+=`<td rowspan="3">${esc(s.roll||idx+1)}</td><td rowspan="3" class="nm">${esc(s.name)}</td>`;
-  h+=`<td>પ્રયાસ-${a}</td>`+"<td></td>".repeat(n);
-  if(a==1)h+=`<td rowspan="3"></td><td rowspan="3"></td><td rowspan="3"></td><td rowspan="3"></td>`;h+="</tr>"}});
- h+=`</tbody></table><div class="hd"><span>શિક્ષકની સહી: ____________</span><span>CRC / આચાર્યની સહી: ____________</span><span>તારીખ: ____________</span></div><div class="pcr">Created by Uzair Sir</div>
- <div class="s" style="margin-top:14px">${DB.gu[d.subj]} — ${n} ક્ષમતા યાદી</div>
- <table class="sh"><tr><th>નં.</th><th>કોડ</th><th>પાઠ</th><th>ક્ષમતા</th></tr>
- ${d.comps.map((c,i)=>`<tr><td>${i+1}</td><td>${esc(c.code)}</td><td>${esc(en(c.lesson))}</td><td>${esc(c.text)}</td></tr>`).join("")}</table><div class="pcr">Created by Uzair Sir</div>`;
+ <tr>${d.comps.map((c,i)=>`<th>${i+1}</th>`).join("")}<th>✓</th><th>?</th><th>✗</th></tr></thead>`;
+ let h=pages.map((chunk,pi)=>{
+  let t=`<div class="pg">${head(pi+1)}<table class="pt">${thead}<tbody>`;
+  chunk.forEach((s,ci)=>{const idx=pi*per+ci;
+   for(let a=1;a<=3;a++){t+="<tr>";
+    if(a==1)t+=`<td rowspan="3">${esc(s.roll||idx+1)}</td><td rowspan="3" class="nm">${esc(s.name)}</td>`;
+    t+=`<td>પ્રયાસ-${a}</td>`+"<td></td>".repeat(n);
+    if(a==1)t+=`<td rowspan="3"></td><td rowspan="3"></td><td rowspan="3"></td><td rowspan="3"></td>`;t+="</tr>"}});
+  t+=`</tbody></table><div class="hd"><span>શિક્ષકની સહી: ____________</span><span>CRC / આચાર્યની સહી: ____________</span><span>તારીખ: ____________</span></div><div class="pcr">Created by Uzair Sir</div></div>`;
+  return t}).join("");
+ h+=`<div class="listpg"><div class="s">${DB.gu[d.subj]} — ${n} ક્ષમતા યાદી</div>
+ <table class="sh"><thead><tr><th>નં.</th><th>કોડ</th><th>પાઠ</th><th>ક્ષમતા</th></tr></thead><tbody>
+ ${d.comps.map((c,i)=>`<tr><td>${i+1}</td><td>${esc(c.code)}</td><td>${esc(en(c.lesson))}</td><td>${esc(c.text)}</td></tr>`).join("")}</tbody></table><div class="pcr">Created by Uzair Sir</div></div>`;
  return h}
 function excel(d){const n=d.comps.length,tot=n*2,g=groups(d.comps),tc=3+n+4;
  const C=(v,st="",m={})=>`<Cell${st?` ss:StyleID="${st}"`:""}${m.a?` ss:MergeAcross="${m.a}"`:""}${m.d?` ss:MergeDown="${m.d}"`:""}${m.i?` ss:Index="${m.i}"`:""}><Data ss:Type="String">${esc(v)}</Data></Cell>`;
